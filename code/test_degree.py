@@ -4,12 +4,8 @@ from fractions import Fraction
 import networkx as nx
 from scipy.stats import chisquare
 from fixcount import fixcount, partitions, z
-from bp_degree import (
-    count_fixed,
-    uniform_fixed_tree_deg,
-    burnside_chain_deg,
-)
-from bp_free import canonical, adj_from_edges
+from bp_degree import count_fixed, burnside_chain_deg
+from bp_free import canonical
 from brute import perm_of_type, prufer_decode
 
 # (a) unbounded degree reproduces the closed formula

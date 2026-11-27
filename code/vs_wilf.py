@@ -1,7 +1,7 @@
 import random, time
 import networkx as nx, numpy as np
 from scipy.stats import ks_2samp
-from bp_free import *
+from bp_free import burnside_chain
 
 
 def stats_adj(adj):

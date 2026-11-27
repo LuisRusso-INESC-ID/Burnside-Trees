@@ -19,7 +19,7 @@ exactly d*.
 import random, sys
 from math import comb
 from functools import lru_cache
-from collections import defaultdict, Counter
+from collections import defaultdict
 from bp_free import cycles_of, uniform_automorphism, adj_from_edges
 
 sys.setrecursionlimit(1000000)

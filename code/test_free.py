@@ -1,8 +1,14 @@
 import random, itertools
 from collections import Counter
-from bp_free import *
-from fixcount import fixcount, burnside_free_trees
-from brute import perm_of_type, prufer_decode
+from bp_free import (
+    adj_from_edges,
+    uniform_automorphism,
+    uniform_fixed_tree,
+    canonical,
+    burnside_chain,
+)
+from fixcount import fixcount, burnside_free_trees, partitions
+from brute import perm_of_type
 from scipy.stats import chisquare
 
 rng = random.Random(1)
@@ -45,7 +51,6 @@ for edges in [
 
 # 2. uniform sigma-invariant tree, every cycle type for n=7
 n = 7
-from fixcount import partitions
 
 for p in partitions(n):
     pi = perm_of_type(p)

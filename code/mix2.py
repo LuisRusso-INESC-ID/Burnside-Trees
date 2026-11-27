@@ -1,4 +1,4 @@
-import sys, numpy as np, networkx as nx
+import sys, numpy as np
 from mixing_exact import lumped_matrix
 
 delta = None if len(sys.argv) < 3 else int(sys.argv[2])
