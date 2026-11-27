@@ -95,10 +95,15 @@ The flipped-edge case is what free trees add.
   1301, 3159, 7741, 19320, 48629, 123867, 317955, 823065
   (n = 1..20), which is OEIS A000055.
 
-**Novelty caveat.** These numbers are the coefficients of the
-cycle-index series of the species of trees, which are classical
-(Labelle; the dissymmetry theorem). The closed product form may well
-already be in that literature, so check before claiming it.
+**Prior art (checked).** The formula is classical. It is
+equation (2.16) of Bergeron, Labelle and Leroux, *Discrete Appl.
+Math.* 34 (1991) 49–66, built on Labelle's closed form for rooted
+trees (LNM 1234, 1986); a direct combinatorial proof is due to
+Constantineau and Labelle, *Stud. Appl. Math.* 84 (1991) 105–118.
+Their flipped-edge case, 2^{c_2+c_4+…−1}·a_τ with τ of type
+(c_2, c_4, …), agrees with the product above for all 1596 cycle
+types with n ≤ 18. The paper credits them and claims only the
+bijective form used by the sampler.
 
 ## 2. Burnside process for free trees (`bp_free.py`)
 
@@ -249,15 +254,15 @@ earlier idea of using unlabelled DAGs was set aside as higher risk.
   - Feng–Paguyo, Catalan structures and parking functions,
     arXiv:2605.16244 (bounded relaxation time with Θ(log n) mixing,
     the same pattern seen here).
-- Possible prior art for the closed formula in §1: Labelle's
-  cycle-index series of the species of trees (dissymmetry theorem).
-  Also Mendes et al. (J. Integer Sequences vol. 26) on the character
-  of S_n acting on labelled trees. **Not yet checked.**
+- Prior art for the formula in §1: Bergeron–Labelle–Leroux (1991),
+  Labelle (1986), Constantineau–Labelle (1991); see §1. Related:
+  Liou–Mendes, J. Integer Seq. 26 (2023), on the character of S_n
+  acting on labelled trees, and Stufler, DMTCS (2025), on the
+  flipped central edge.
 
 **Open tasks, in suggested order.**
 
-1. Literature check: is the closed formula in §1 already known?
-   Adjust the claims accordingly.
+1. Done: literature check for the formula in §1 (it is known).
 2. Port both samplers to C, compare speed with Wilf / `ranrut` /
    Boltzmann, and run experiments at n = 10⁵–10⁶.
 3. Speed up the degree DP (currently about n⁴). Fixed points form a
