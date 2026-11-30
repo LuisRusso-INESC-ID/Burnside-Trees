@@ -7,6 +7,7 @@ from fixcount import fixcount, partitions, z
 from bp_degree import count_fixed, burnside_chain_deg
 from bp_free import canonical
 from brute import perm_of_type, prufer_decode
+from exact_degree import Counter as ExactCounter, Sampler
 
 # (a) unbounded degree reproduces the closed formula
 for n in range(1, 15):
@@ -89,4 +90,21 @@ for n, delta in [(10, 4), (11, 3)]:
         "(d) chain n=%d Delta=%d: %d trees, min %d max %d, "
         "chi2 p=%.3f"
         % (n, delta, len(cnt), min(v), max(v), chisquare(v).pvalue)
+    )
+
+# (e) exact recursive sampler: counts agree with the Burnside sums,
+#     and samples are uniform
+for delta in (3, 4):
+    K = ExactCounter(16, delta)
+    for n in range(1, 17):
+        assert sum(K.free(n)) == burnside(n, delta), (n, delta)
+print("(e) exact counts == Burnside sums, n<=16, Delta=3,4")
+for n, delta in [(10, 4), (11, 3)]:
+    smp = Sampler(n, delta, random.Random(7))
+    target = burnside(n, delta)
+    cnt = Counter(canonical(smp.tree(n)) for _ in range(300 * target))
+    assert len(cnt) == target
+    print(
+        "(e) exact n=%d Delta=%d: %d trees, chi2 p=%.3f"
+        % (n, delta, len(cnt), chisquare(list(cnt.values())).pvalue)
     )

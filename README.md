@@ -10,6 +10,7 @@ itself lives in a separate Overleaf project.
 | Path | Contents |
 |---|---|
 | `code/` | Python prototypes, tests and experiments |
+| `c/` | C implementation of the free-tree chain |
 | `README.md` | Results, research notes and open tasks |
 | `requirements.txt` | Python dependencies |
 
@@ -25,9 +26,18 @@ Files in `code/`:
 | `brute.py` | Brute-force check of F(σ) |
 | `test_free.py` | Statistical checks, free trees |
 | `test_degree.py` | Statistical checks, bounded degree |
+| `exact_degree.py` | Exact recursive sampler, max degree ≤ Δ |
+| `test_c.py` | Statistical checks of the C code |
 | `vs_wilf.py` | Comparison with Wilf's sampler |
 | `deg_vs_wilf.py` | Comparison with rejection sampler |
-| `timing.py` | Timings |
+| `timing.py` | Running times of all samplers |
+
+Each step of the free-tree chain takes O(n) time, in Python and in
+C: linear AHU labels (bucket sort and splitting by successive child
+labels), linear Prüfer decoding, and pool draws that scan at most
+τ(k) ≤ k divisor lengths. `c/burnside.c` has three modes: `chain`
+(runs the chain), `aut` and `fix` (sample automorphisms or
+invariant trees for the tests); see the comment at its top.
 
 ## How to run
 
@@ -41,12 +51,15 @@ python3 fixcount.py        # Burnside sums
 python3 brute.py 8         # brute-force check, about 20 s
 python3 test_free.py       # about 1 min
 python3 test_degree.py     # about 18 min
+python3 test_c.py          # builds ../c/burnside, then tests it
 python3 mix2.py 6-14       # exact mixing, free trees
 python3 mix2.py 6-16 4     # exact mixing, Δ = 4
 python3 vs_wilf.py
 python3 deg_vs_wilf.py
-python3 timing.py
+python3 timing.py          # about 1-2 h, capped per measurement
 ```
+
+The C code needs a C11 compiler: `make -C c`.
 
 ## 1. Fixed-point count for free trees
 

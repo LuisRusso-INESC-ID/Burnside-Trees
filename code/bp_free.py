@@ -5,8 +5,7 @@ Step:  sigma <- uniform automorphism of T;
        T <- uniform labelled tree fixed by sigma.
 """
 
-import random, heapq
-from collections import defaultdict
+import random
 
 
 # ----------------------------------------------------- tree utilities
@@ -37,31 +36,72 @@ def center(adj):
     return layer
 
 
-def ahu_labels(adj, roots):
-    """Canonical labels of rooted subtrees.
-    roots: list of (root, parent_to_exclude).
-    Returns label[v], parent[v]."""
-    n = len(adj)
-    parent = [-1] * n
-    order = []
+def bfs_levels(adj, roots):
+    parent = [-1] * len(adj)
+    level = []
     for r, p in roots:
         parent[r] = p
-        stack = [r]
-        while stack:
-            v = stack.pop()
-            order.append(v)
+        level.append(r)
+    levels = []
+    while level:
+        levels.append(level)
+        nxt = []
+        for v in level:
             for w in adj[v]:
                 if w != parent[v]:
                     parent[w] = v
-                    stack.append(w)
-    label = [0] * n
-    table = {}
-    for v in reversed(order):
-        key = tuple(
-            sorted(label[w] for w in adj[v] if w != parent[v])
-        )
-        label[v] = table.setdefault(key, len(table))
-    return label, parent
+                    nxt.append(w)
+        level = nxt
+    return levels, parent
+
+
+def refine(level, kids, label, bucket):
+    """Give equal labels exactly to vertices of `level` whose
+    children have equal label sequences: split classes by the j-th
+    child label, for j = 0, 1, ...  Linear in the level size plus
+    the number of children."""
+    classes, count, j = [level], 0, 0
+    while classes:
+        nxt = []
+        for cl in classes:
+            touched, done = [], False
+            for v in cl:
+                if len(kids[v]) == j:
+                    label[v], done = count, True
+                    continue
+                s = label[kids[v][j]]
+                if bucket[s] is None:
+                    bucket[s] = []
+                    touched.append(s)
+                bucket[s].append(v)
+            if done:
+                count += 1
+            for s in touched:
+                nxt.append(bucket[s])
+                bucket[s] = None
+        classes, j = nxt, j + 1
+    return count
+
+
+def ahu_labels(adj, roots):
+    """Labels of rooted subtrees, equal exactly for isomorphic
+    subtrees at the same depth, in linear time (Aho, Hopcroft and
+    Ullman).  roots: list of (root, parent_to_exclude).  Returns
+    label[v], parent[v] and the children of v sorted by label."""
+    n = len(adj)
+    levels, parent = bfs_levels(adj, roots)
+    label, kids = [0] * n, [[] for _ in range(n)]
+    bucket, count = [None] * n, 0
+    for i in range(len(levels) - 1, -1, -1):
+        if i + 1 < len(levels):
+            byl = [[] for _ in range(count)]
+            for w in levels[i + 1]:
+                byl[label[w]].append(w)
+            for b in byl:
+                for w in b:
+                    kids[parent[w]].append(w)
+        count = refine(levels[i], kids, label, bucket)
+    return label, parent, kids
 
 
 # --------------------------------------- step 1: uniform automorphism
@@ -72,11 +112,11 @@ def uniform_automorphism(adj, rng=random):
     c = center(adj)
     if len(c) == 1:
         r = c[0]
-        label, parent = ahu_labels(adj, [(r, -1)])
+        label, _, kids = ahu_labels(adj, [(r, -1)])
         pairs = [(r, r)]
     else:
         u, v = c
-        label, parent = ahu_labels(adj, [(u, v), (v, u)])
+        label, _, kids = ahu_labels(adj, [(u, v), (v, u)])
         if label[u] == label[v] and rng.random() < 0.5:
             pairs = [(u, v), (v, u)]
         else:
@@ -86,17 +126,16 @@ def uniform_automorphism(adj, rng=random):
     while stack:
         a, b = stack.pop()
         pi[a] = b
-        ca, cb = defaultdict(list), defaultdict(list)
-        for w in adj[a]:
-            if w != parent[a]:
-                ca[label[w]].append(w)
-        for w in adj[b]:
-            if w != parent[b]:
-                cb[label[w]].append(w)
-        for L, lst in ca.items():
-            tgt = cb[L]
+        ka, kb = kids[a], kids[b]
+        i = 0
+        while i < len(ka):
+            j = i + 1
+            while j < len(ka) and label[ka[j]] == label[ka[i]]:
+                j += 1
+            tgt = kb[i:j]
             rng.shuffle(tgt)
-            stack.extend(zip(lst, tgt))
+            stack.extend(zip(ka[i:j], tgt))
+            i = j
     return pi
 
 
@@ -117,6 +156,32 @@ def cycles_of(pi):
     return cyc
 
 
+def prufer_decode(seq, m):
+    """Tree on {0..m-1} with Prufer code seq, in linear time: the
+    pointer to the smallest leaf only moves forward, and a vertex
+    that becomes a leaf below the pointer is used at once."""
+    deg = [1] * m
+    for s in seq:
+        deg[s] += 1
+    nb = [[] for _ in range(m)]
+    ptr = deg.index(1)
+    leaf = ptr
+    for s in seq:
+        nb[leaf].append(s)
+        nb[s].append(leaf)
+        deg[s] -= 1
+        if deg[s] == 1 and s < ptr:
+            leaf = s
+            continue
+        ptr += 1
+        while deg[ptr] != 1:
+            ptr += 1
+        leaf = ptr
+    nb[leaf].append(m - 1)
+    nb[m - 1].append(leaf)
+    return nb
+
+
 def weighted_forest(k, x, y, rng):
     """Uniform weighted rooted forest on nodes 1..k: root edges
     weight x, other edges weight y.  Returns parent[1..k] with 0
@@ -132,22 +197,7 @@ def weighted_forest(k, x, y, rng):
         for _ in range(k - 1)
     ]
     m = k + 1
-    deg = [1] * m
-    for s in seq:
-        deg[s] += 1
-    leaves = [i for i in range(m) if deg[i] == 1]
-    heapq.heapify(leaves)
-    nb = [[] for _ in range(m)]
-    for s in seq:
-        leaf = heapq.heappop(leaves)
-        nb[leaf].append(s)
-        nb[s].append(leaf)
-        deg[s] -= 1
-        if deg[s] == 1:
-            heapq.heappush(leaves, s)
-    a, b = heapq.heappop(leaves), heapq.heappop(leaves)
-    nb[a].append(b)
-    nb[b].append(a)
+    nb = prufer_decode(seq, m)
     par = [None] * m
     par[0] = -1
     stack = [0]
@@ -164,59 +214,84 @@ def uniform_fixed_tree(pi, rng=random):
     """Uniform labelled free tree having pi as an automorphism
     (None if none exists)."""
     n = len(pi)
-    cyc = cycles_of(pi)
-    bylen = defaultdict(list)
-    for c in cyc:
+    bylen = [[] for _ in range(n + 1)]
+    for c in cycles_of(pi):
         bylen[len(c)].append(c)
+    lengths = [m for m in range(1, n + 1) if bylen[m]]
     edges = []
-    placed = defaultdict(
-        list
-    )  # length -> list of vertices already placed
-    if bylen.get(1):
-        root = bylen[1][0]
-        placed[1].extend(root)
-        rest1 = bylen[1][1:]
-        levels = [(1, rest1)] + [
-            (m, bylen[m]) for m in sorted(bylen) if m > 1
-        ]
+    if bylen[1]:
+        first, seed = 1, bylen[1][0]
+        nodes = bylen[1][1:]
     else:
-        if any(m % 2 for m in bylen) or not bylen.get(2):
+        if any(m % 2 for m in lengths) or not bylen[2]:
             return None
-        cstar = rng.choice(bylen[2])
-        edges.append((cstar[0], cstar[1]))
-        placed[2].extend(cstar)
-        rest2 = [c for c in bylen[2] if c is not cstar]
-        levels = [(2, rest2)] + [
-            (m, bylen[m]) for m in sorted(bylen) if m > 2
-        ]
-    for m, nodes in levels:
-        k = len(nodes)
-        if k == 0:
+        first = 2
+        i = rng.randrange(len(bylen[2]))
+        seed = bylen[2][i]
+        edges.append((seed[0], seed[1]))
+        nodes = bylen[2][:i] + bylen[2][i + 1 :]
+    hang(
+        nodes,
+        first,
+        len(seed),
+        lambda: rng.choice(seed),
+        pi,
+        edges,
+        rng,
+    )
+    flat = {first: [v for c in bylen[first] for v in c]}
+    for m in lengths:
+        if m <= first:
             continue
-        pool = [
-            v for d, vs in placed.items() if m % d == 0 for v in vs
-        ]  # lower levels only so far
-        par = weighted_forest(k, len(pool), m, rng)
-        for i, c in enumerate(nodes, start=1):
-            if par[i] == 0:
-                y = rng.choice(pool)
-            else:
-                y = rng.choice(nodes[par[i] - 1])
-            x = c[0]
-            for _ in range(m):
-                edges.append((x, y))
-                x, y = pi[x], pi[y]
-        for c in nodes:
-            placed[m].extend(c)
+        divs = [d for d in flat if m % d == 0]
+        t = sum(len(flat[d]) for d in divs)
+        hang(
+            bylen[m],
+            m,
+            t,
+            pool_draw(divs, flat, t, rng),
+            pi,
+            edges,
+            rng,
+        )
+        flat[m] = [v for c in bylen[m] for v in c]
     assert len(edges) == n - 1
     return edges
+
+
+def pool_draw(divs, flat, t, rng):
+    """Uniform vertex among the t vertices of cycles whose length is
+    in divs; a draw scans at most tau(m) <= m lengths."""
+
+    def draw():
+        r = rng.randrange(t)
+        for d in divs:
+            if r < len(flat[d]):
+                return flat[d][r]
+            r -= len(flat[d])
+
+    return draw
+
+
+def hang(nodes, m, t, draw, pi, edges, rng):
+    """Hang the m-cycles in nodes as a weighted forest below a pool
+    of t vertices (draw() picks one), and copy edges along pi."""
+    k = len(nodes)
+    if k == 0:
+        return
+    par = weighted_forest(k, t, m, rng)
+    for i, c in enumerate(nodes, start=1):
+        y = draw() if par[i] == 0 else rng.choice(nodes[par[i] - 1])
+        x = c[0]
+        for _ in range(m):
+            edges.append((x, y))
+            x, y = pi[x], pi[y]
 
 
 # --------------------------------------------- canonical form & chain
 def canonical(adj):
     c = center(adj)
     if len(c) == 1:
-        label, _ = ahu_labels(adj, [(c[0], -1)])
         return enc(adj, c[0], -1)
     u, v = c
     a, b = enc(adj, u, v), enc(adj, v, u)
