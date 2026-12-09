@@ -31,6 +31,8 @@ Files in `code/`:
 | `vs_wilf.py` | Comparison with Wilf's sampler |
 | `deg_vs_wilf.py` | Comparison with rejection sampler |
 | `timing.py` | Running times of all samplers |
+| `stats_tests.py` | Tests on independent samples; τ with errors |
+| `deg_cost.py` | Cost of the degree recurrence vs cycle type |
 
 Each step of the free-tree chain takes O(n) time, in Python and in
 C: linear AHU labels (bucket sort and splitting by successive child
@@ -56,7 +58,11 @@ python3 mix2.py 6-14       # exact mixing, free trees
 python3 mix2.py 6-16 4     # exact mixing, Δ = 4
 python3 vs_wilf.py
 python3 deg_vs_wilf.py
-python3 timing.py          # about 1-2 h, capped per measurement
+python3 timing.py          # about 1 h, capped per measurement
+python3 timing.py 1        # repetition with seed 1, skips caps
+python3 timing.py summary log1 log2 ...   # mean +- sd
+python3 stats_tests.py uniform   # also: exact, exact4, tau, tau4
+python3 deg_cost.py 4 40   # Delta, steps per size
 ```
 
 The C code needs a C11 compiler: `make -C c`.

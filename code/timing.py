@@ -1,7 +1,10 @@
 """Running times of the Burnside chains and of exact samplers.
 
-  python3 timing.py            run every comparison
-  python3 timing.py one M n    one measurement, printed as JSON
+  python3 timing.py [r]        run every comparison, seed r
+  python3 timing.py one M n r  one measurement, printed as JSON
+  python3 timing.py summary F...  mean +- sd over log files F
+
+Runs with r > 0 skip the sizes that exceeded the cap for r = 0.
 
 Methods M: wilf (NetworkX, free trees), bp (Burnside, free trees),
 bpc (Burnside in C, free trees), exact4 (recursive method,
@@ -14,6 +17,7 @@ import json, random, subprocess, sys, time
 import numpy as np
 
 CAP = 900
+SEED = 0
 RNG = random.Random(1)
 
 
@@ -42,12 +46,15 @@ def wilf(n):
     import networkx as nx
 
     t = time.time()
-    nx.random_unlabeled_tree(n, seed=1)
+    nx.random_unlabeled_tree(n, seed=1 + 10 * SEED)
     first = time.time() - t
+    k = 1000 if n <= 1000 else 200
     t = time.time()
-    nx.random_unlabeled_tree(n, number_of_trees=11, seed=2)
-    each = (time.time() - t - first) / 10
-    return {"first": first, "each": max(each, 0.0)}
+    nx.random_unlabeled_tree(
+        n, number_of_trees=k + 1, seed=2 + 10 * SEED
+    )
+    each = (time.time() - t - first) / k
+    return {"first": first, "each": each}
 
 
 def chain_cost(gen, steps):
@@ -81,14 +88,16 @@ def bpc(n):
     exe = os.path.join(cdir, "burnside")
     steps = 2000 if n <= 100000 else 300
     err = subprocess.run(
-        [exe, "chain", str(n), str(steps), "1", "path", "none"],
+        [exe, "chain", str(n), str(steps), str(1 + 2 * SEED)]
+        + ["path", "none"],
         capture_output=True,
         text=True,
         check=True,
     ).stderr
     step = float(err.split("per_step")[1])
     out = subprocess.run(
-        [exe, "chain", str(n), str(steps), "2", "path", "stats"],
+        [exe, "chain", str(n), str(steps), str(2 + 2 * SEED)]
+        + ["path", "stats"],
         capture_output=True,
         text=True,
         check=True,
@@ -126,7 +135,7 @@ def reject4(n):
     t, tried, got = time.time(), 0, 0
     while got < 20 and time.time() - t < CAP / 2:
         for T in nx.random_unlabeled_tree(
-            n, number_of_trees=200, seed=tried
+            n, number_of_trees=200, seed=tried + 10**7 * SEED
         ):
             tried += 1
             if max(d for _, d in T.degree()) <= 4:
@@ -148,7 +157,8 @@ METHODS = {
 def one(method, n):
     try:
         out = subprocess.run(
-            [sys.executable, __file__, "one", method, str(n)],
+            [sys.executable, __file__, "one", method, str(n)]
+            + [str(SEED)],
             capture_output=True,
             text=True,
             timeout=CAP,
@@ -166,15 +176,46 @@ def sweep(method, sizes):
             return
 
 
-if __name__ == "__main__":
-    if sys.argv[1:2] == ["one"]:
-        print(json.dumps(METHODS[sys.argv[2]](int(sys.argv[3]))))
-        sys.exit()
+def summary(files):
+    runs = {}
+    for f in files:
+        for ln in open(f):
+            m, n, r = ln.split(" ", 2)
+            if m in METHODS and r.strip() != "null":
+                runs.setdefault((m, int(n)), []).append(json.loads(r))
+    for (m, n), rs in runs.items():
+        keys = [
+            k for k, v in rs[0].items() if not isinstance(v, list)
+        ]
+        cols = []
+        for k in keys:
+            v = np.array([r[k] for r in rs], float)
+            sd = v.std(ddof=1) if len(v) > 1 else 0.0
+            cols.append("%s %.4g +- %.2g" % (k, v.mean(), sd))
+        print(m, n, "runs=%d" % len(rs), " | ".join(cols))
+
+
+def main(seed):
+    global SEED, RNG
+    SEED, RNG = seed, random.Random(1 + seed)
+    first = seed == 0
     free = (100, 300, 1000, 3000, 10000, 30000, 100000)
+    deg = (20, 40, 60, 80, 100, 200, 500, 1000, 2000)
     sweep("bpc", free + (300000, 1000000))
     sweep("bp", free)
-    sweep("wilf", free)
-    deg = (20, 40, 60, 80, 100, 200, 500, 1000, 2000)
+    sweep("wilf", free if first else free[:4])
     sweep("exact4", deg)
-    sweep("bp4", deg)
+    sweep("bp4", deg if first else deg[:5])
     sweep("reject4", deg[:5])
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["one"]:
+        SEED = int(sys.argv[4])
+        RNG = random.Random(1 + SEED)
+        print(json.dumps(METHODS[sys.argv[2]](int(sys.argv[3]))))
+        sys.exit()
+    if sys.argv[1:2] == ["summary"]:
+        summary(sys.argv[2:])
+        sys.exit()
+    main(int(sys.argv[1]) if len(sys.argv) > 1 else 0)
